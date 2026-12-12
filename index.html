@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="System Report">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>System Report</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="icon.svg" alt="" width="28" height="28">
+        <div><strong>System Report</strong><small>Quote price comparison</small></div>
+      </div>
+      <nav id="nav">
+        <button class="nav-item active" data-view="report">Price report</button>
+        <button class="nav-item" data-view="docs">Compare files</button>
+        <button class="nav-item" data-view="data">Data file</button>
+        <button class="nav-item" data-view="saved">Saved reports</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="fileBadge" class="file-badge"></div>
+        <small class="muted" id="version"></small>
+      </div>
+    </aside>
+
+    <main>
+      <div id="banner" class="banner hidden" role="alert"></div>
+
+      <!-- ============ PRICE REPORT ============ -->
+      <section id="view-report" class="view">
+        <header class="view-head row-between">
+          <div>
+            <h1>Price report</h1>
+            <p class="muted" id="reportSub">Compare supplier prices between two months.</p>
+          </div>
+          <button class="btn primary" id="openExport" disabled>⤓ Export report</button>
+        </header>
+
+        <div id="noData" class="card empty-state hidden">
+          <h2>No data file loaded</h2>
+          <p class="muted" id="noDataMsg">Choose your quote Excel file (with the "Data" sheet) to start.</p>
+          <button class="btn primary" data-goto="data">Choose Excel file</button>
+        </div>
+        <div id="loadingData" class="card empty-state hidden">
+          <div class="spinner"></div>
+          <p id="loadingMsg">Reading the Excel file…</p>
+        </div>
+
+        <div id="reportBody" class="hidden">
+          <form id="filters" class="card filters" novalidate>
+            <div class="f mode-switch">
+              <label class="toggle" for="fCompareMode">
+                <input type="checkbox" id="fCompareMode" checked>
+                <span><b>Compare two months</b><small id="modeHint">Tick: compare one month with another month. Untick: show a range of months (e.g. Jul – Dec).</small></span>
+              </label>
+            </div>
+            <div class="f mode-range">
+              <label for="fFrom">From month</label>
+              <select id="fFrom" name="from"></select>
+              <span class="err" data-for="from"></span>
+            </div>
+            <div class="f mode-range">
+              <label for="fTo">To month</label>
+              <select id="fTo" name="to"></select>
+              <span class="err" data-for="to"></span>
+            </div>
+            <div class="f mode-compare">
+              <label for="fYear">Year</label>
+              <select id="fYear" name="year"></select>
+              <span class="err" data-for="year"></span>
+            </div>
+            <div class="f mode-compare">
+              <label for="fMonth">Month (this month)</label>
+              <select id="fMonth" name="month"></select>
+              <span class="err" data-for="month"></span>
+            </div>
+            <div class="f mode-compare">
+              <label for="fCompare">Compare with</label>
+              <select id="fCompare" name="compare"></select>
+              <span class="err" data-for="compare"></span>
+            </div>
+            <div class="f wide">
+              <label for="fSupplier">Supplier</label>
+              <input id="fSupplier" name="supplier" list="supplierList" placeholder="All suppliers — type to search" autocomplete="off" maxlength="120">
+              <datalist id="supplierList"></datalist>
+              <span class="err" data-for="supplier"></span>
+            </div>
+            <div class="f">
+              <label for="fOrderList">Order list</label>
+              <select id="fOrderList" name="orderList"></select>
+              <span class="err" data-for="orderList"></span>
+            </div>
+            <div class="f">
+              <label for="fStore">Store number</label>
+              <select id="fStore" name="store"></select>
+              <span class="err" data-for="store"></span>
+            </div>
+            <div class="f">
+              <label for="fCat">CatID</label>
+              <select id="fCat" name="cat"></select>
+              <span class="err" data-for="cat"></span>
+            </div>
+            <div class="f">
+              <label for="fStatus">Status</label>
+              <select id="fStatus" name="status">
+                <option value="all">All</option>
+                <option value="changed">Increase or decrease</option>
+                <option value="increase">▲ Increase</option>
+                <option value="decrease">▼ Decrease</option>
+                <option value="same">No change</option>
+                <option value="new" data-mode="compare">New item (no previous price)</option>
+                <option value="missing" data-mode="compare">Not quoted this month</option>
+                <option value="single" data-mode="range">Quoted in one month only</option>
+              </select>
+            </div>
+            <div class="f wide">
+              <label for="fSearch">Item search</label>
+              <input id="fSearch" name="search" type="search" placeholder="Item name, ArtNo or item number" maxlength="100" autocomplete="off">
+            </div>
+            <div class="f">
+              <label for="fMinPct">Min. change (%)</label>
+              <input id="fMinPct" name="minPct" type="number" min="0" max="10000" step="0.1" placeholder="Any" inputmode="decimal">
+              <span class="err" data-for="minPct"></span>
+            </div>
+            <div class="f actions-f">
+              <button type="button" class="btn ghost" id="resetFilters">Reset filters</button>
+            </div>
+          </form>
+
+          <div class="stats" id="stats"></div>
+
+          <div class="card">
+            <div class="row-between table-top">
+              <h2 id="tableTitle">Items</h2>
+              <div class="pager" id="pagerTop"></div>
+            </div>
+            <div id="tableWrap" class="table-wrap"></div>
+            <div class="row-between table-bottom">
+              <small class="muted" id="rowInfo"></small>
+              <div class="pager" id="pagerBottom"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Summary by supplier</h2>
+            <div id="supplierWrap" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ COMPARE FILES ============ -->
+      <section id="view-docs" class="view hidden">
+        <header class="view-head row-between">
+          <div>
+            <h1>Compare files</h1>
+            <p class="muted">Drop two price lists — PDF, Excel, CSV or pictures — to see which prices went up or down.</p>
+          </div>
+          <button class="btn primary" id="docsExport" disabled>⤓ Export comparison</button>
+        </header>
+
+        <div class="card">
+          <label class="drop" id="dropBoth">
+            <input type="file" id="pickBoth" accept=".png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif,image/*" hidden>
+            <strong>One picture with both lists?</strong> Drop the screenshot here (or click to browse).<br>
+            <small>It is split into a left and a right list automatically, and the older month becomes “Previous”.</small>
+          </label>
+          <div class="split-row hidden" id="splitRow">
+            <label for="splitAt">Split the picture at</label>
+            <input type="number" id="splitAt" min="20" max="80" step="0.5"> <span>% from the left</span>
+            <button class="btn small" id="resplit">Read again</button>
+            <span class="err" data-for="splitAt"></span>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card slot" id="slot-old" data-slot="old">
+            <div class="row-between"><h2>Previous list (older)</h2><button class="btn small ghost hidden" data-clear="old">Remove</button></div>
+            <label class="drop small-drop" data-drop="old">
+              <input type="file" accept=".pdf,.xlsx,.xlsm,.csv,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,image/*" hidden>
+              <strong>Click to browse</strong> or drop the old price list here<br><small>PDF · Excel · CSV · picture</small>
+            </label>
+            <div class="slot-busy hidden"><div class="spinner"></div><span></span></div>
+            <p class="err slot-err"></p>
+            <div class="slot-info"></div>
+          </div>
+          <div class="card slot" id="slot-new" data-slot="new">
+            <div class="row-between"><h2>New list (current)</h2><button class="btn small ghost hidden" data-clear="new">Remove</button></div>
+            <label class="drop small-drop" data-drop="new">
+              <input type="file" accept=".pdf,.xlsx,.xlsm,.csv,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.gif,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,image/*" hidden>
+              <strong>Click to browse</strong> or drop the new price list here<br><small>PDF · Excel · CSV · picture</small>
+            </label>
+            <div class="slot-busy hidden"><div class="spinner"></div><span></span></div>
+            <p class="err slot-err"></p>
+            <div class="slot-info"></div>
+          </div>
+        </div>
+        <div class="swap-row"><button class="btn ghost" id="swapDocs" disabled>⇄ Swap previous and new</button></div>
+
+        <div id="docsResult" class="hidden">
+          <div class="stats" id="docStats"></div>
+          <div class="card">
+            <div class="row-between table-top"><h2 id="docTableTitle">Comparison</h2><small class="muted" id="docPeriod"></small></div>
+            <div id="docTableWrap" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DATA FILE ============ -->
+      <section id="view-data" class="view hidden">
+        <header class="view-head"><h1>Data file</h1><p class="muted">The quote workbook the reports are built from. Its "Data" sheet is read.</p></header>
+        <div class="grid2">
+          <div class="card">
+            <h2>Current file</h2>
+            <div id="fileInfo"></div>
+            <div class="actions" style="margin-top:12px">
+              <button class="btn pc-only" id="reloadFile">↻ Reload file</button>
+              <button class="btn ghost pc-only" id="openSource">Open in Excel</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Choose another file</h2>
+            <div class="field">
+              <label>Pick a file from your computer</label>
+              <label class="drop" id="drop">
+                <input type="file" id="filePick" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
+                <strong>Click to browse</strong> or drag an .xlsx file here
+              </label>
+            </div>
+            <form id="pathForm" class="field pc-only" novalidate>
+              <label for="fPath">…or paste the full file path</label>
+              <div class="inline">
+                <input id="fPath" name="path" placeholder="C:\Users\…\Quote.xlsx" autocomplete="off">
+                <button class="btn" type="submit">Load</button>
+              </div>
+              <div class="hint"><span class="err" data-for="path"></span></div>
+            </form>
+            <p class="muted small pc-only">After you update the workbook in Excel (for a new month), save it and click <b>Reload file</b>.</p>
+          </div>
+        </div>
+        <div class="card hidden" id="warnCard"><h2>Notes about this file</h2><ul id="warnList"></ul></div>
+      </section>
+
+      <!-- ============ SAVED REPORTS ============ -->
+      <section id="view-saved" class="view hidden">
+        <header class="view-head row-between">
+          <div><h1>Saved reports</h1><p class="muted small" id="reportsDir"></p></div>
+          <button class="btn ghost pc-only" id="openFolder">Open folder</button>
+        </header>
+        <div class="card"><div id="savedList"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ EXPORT DIALOG ============ -->
+  <dialog id="exportDlg">
+    <form id="exportForm" method="dialog" novalidate>
+      <div class="row-between"><h2>Export report</h2><button type="button" class="x" id="closeExport" aria-label="Close">✕</button></div>
+      <p class="muted small" id="exportScope"></p>
+      <div class="field">
+        <label for="eTitle">Report title <span class="req">*</span></label>
+        <input id="eTitle" name="title" maxlength="80" autocomplete="off">
+        <div class="hint"><span class="err" data-for="title"></span><span class="count" data-count="eTitle"></span></div>
+      </div>
+      <div class="field">
+        <label for="eBy">Prepared by <span class="muted">(optional)</span></label>
+        <input id="eBy" name="preparedBy" maxlength="60" autocomplete="name">
+        <div class="hint"><span class="err" data-for="preparedBy"></span></div>
+      </div>
+      <fieldset class="field">
+        <legend>Format</legend>
+        <div class="seg">
+          <label><input type="radio" name="format" value="xlsx" checked><span>Excel (.xlsx)</span></label>
+          <label><input type="radio" name="format" value="csv"><span>CSV</span></label>
+          <label><input type="radio" name="format" value="html"><span>HTML (print)</span></label>
+        </div>
+        <div class="hint"><span class="err" data-for="format"></span></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Columns</legend>
+        <div class="checks" id="columnChecks"></div>
+        <div class="hint"><span class="err" data-for="columns"></span></div>
+      </fieldset>
+      <div class="actions end">
+        <button type="button" class="btn ghost" id="cancelExport">Cancel</button>
+        <button type="submit" class="btn primary" id="exportBtn">Save report</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script src="bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
