@@ -11,6 +11,8 @@
   const pending = new Map();
   let nextId = 1;
 
+  const nativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
   // ---- Text recognition (OCR) for pictures, requested by the engine.
   let ocrPromise = null;
   function loadScript(src) {
@@ -28,7 +30,8 @@
         const abs = (p) => new URL(p, location.href).href;
         const w = await window.Tesseract.createWorker('eng', 1, {
           workerPath: abs('ocr/worker.min.js'), corePath: abs('ocr/core/'), langPath: abs('ocr/lang'),
-          gzip: true, workerBlobURL: false,
+          // The Android packager stores the language file unzipped (eng.traineddata), the website zipped.
+          gzip: !nativeApp(), workerBlobURL: false,
         });
         await w.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '6' });
         return w;
